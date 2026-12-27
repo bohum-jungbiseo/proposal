@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>가입제안서 변환 · 팀 전용</title>
+<meta name="claude:search" content="보험 가입제안서 PDF를 고객 안내용 A4 이미지와 엑셀로 바꾸는 팀 전용 도구. 팀 비밀번호로 입장한 뒤 PDF를 고르면 브라우저 안에서 변환되고, 결과 이미지를 미리 보고 저장한다. 흰 바탕에 빨간 줄이 있는 간단한 업무용 화면.">
+<style>
+  :root{--red:#D64848;--ink:#151515;--sub:#6B6B6B;--line:#E2E2E2;--bg:#F6F5F3;--card:#fff;--ok:#1F8A4C;--warn:#B7791F}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+  .wrap{max-width:760px;margin:0 auto;padding:20px 16px calc(40px + env(safe-area-inset-bottom))}
+  header{display:flex;align-items:baseline;justify-content:space-between;border-bottom:3px solid var(--red);padding-bottom:10px;margin-bottom:18px}
+  header h1{font-size:22px;margin:0;letter-spacing:-.3px}
+  header small{color:var(--sub);font-size:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}
+  .card h2{font-size:17px;margin:0 0 10px}
+  .muted{color:var(--sub);font-size:13px;line-height:1.55}
+  label{display:block;font-size:14px;font-weight:600;margin:6px 0}
+  input[type=password]{width:100%;font-size:18px;padding:13px 14px;border:1px solid #CFCFCF;border-radius:10px}
+  .row{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px}
+  button,.btn{appearance:none;border:0;border-radius:11px;font-size:16px;font-weight:700;padding:14px 16px;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+  .primary{background:var(--ink);color:#fff;width:100%}
+  .primary:disabled{background:#9A9A9A}
+  .pick{background:var(--red);color:#fff;width:100%;font-size:18px;padding:18px}
+  .ghost{background:#EFEFEF;color:var(--ink)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  .err{color:var(--red);font-weight:600;font-size:14px;margin-top:8px;min-height:1em}
+  .status{display:flex;gap:10px;align-items:center;font-size:15px}
+  .spin{width:18px;height:18px;border:3px solid #DDD;border-top-color:var(--red);border-radius:50%;animation:s 1s linear infinite;flex:none}
+  @keyframes s{to{transform:rotate(360deg)}}
+  .badge{display:inline-block;font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px}
+  .b-ok{background:#E3F4EA;color:var(--ok)} .b-stop{background:#FBE4E4;color:var(--red)}
+  .result h3{margin:0 0 6px;font-size:16px}
+  .pages img{width:100%;border:1px solid var(--line);border-radius:8px;margin-top:10px;display:block;background:#fff}
+  .stop{background:#FFF5F5;border:1px solid #F3C9C9;border-radius:10px;padding:12px;margin-top:10px;font-size:14px;line-height:1.55}
+  details{margin-top:10px;font-size:13px}
+  details summary{cursor:pointer;color:var(--sub)}
+  details li{margin:3px 0;line-height:1.45}
+  .lv-차단{color:var(--red);font-weight:700} .lv-확인필요{color:var(--warn);font-weight:700} .lv-정보{color:var(--sub)} .lv-통과{color:var(--ok)}
+  .hide{display:none!important}
+  footer{color:var(--sub);font-size:12px;text-align:center;margin-top:18px;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>가입제안서 변환</h1><small>팀 전용</small></header>
+
+  <!-- 1. 잠금 -->
+  <section id="lock" class="card">
+    <h2>팀 비밀번호</h2>
+    <form id="lockForm" autocomplete="off">
+      <input id="pw" type="password" inputmode="text" placeholder="비밀번호 입력" aria-label="팀 비밀번호">
+      <div class="row"><input id="remember" type="checkbox"><label for="remember" style="margin:0;font-weight:500">이 기기에서 비밀번호 기억하기</label></div>
+      <div class="err" id="lockErr"></div>
+      <button class="primary" id="unlockBtn" type="submit">입장</button>
+    </form>
+  </section>
+
+  <!-- 2. 준비 중 -->
+  <section id="loading" class="card hide">
+    <div class="status"><div class="spin"></div><div id="loadMsg">변환 프로그램 준비 중…</div></div>
+    <p class="muted" style="margin:10px 0 0">처음 한 번은 10~30초 걸립니다. 다음부터는 빨라집니다.</p>
+  </section>
+
+  <!-- 3. 변환 -->
+  <section id="app" class="hide">
+    <div class="card">
+      <button class="pick" id="pickBtn" type="button">가입제안서 PDF 선택</button>
+      <input id="file" type="file" accept="application/pdf,.pdf" class="hide">
+      <p class="muted" style="margin:12px 0 0">지원: <b id="supported">메리츠화재 · 삼성화재 · 미래에셋생명</b><br>
+        PDF는 <b>이 기기 안에서만</b> 처리되고 어디에도 전송·저장되지 않습니다.</p>
+    </div>
+    <div id="working" class="card hide"><div class="status"><div class="spin"></div><div id="workMsg">변환 중…</div></div></div>
+    <div id="results"></div>
+  </section>
+
+  <footer>원본 가입제안서와 함께 전달하세요. 최종 안내 전 청약서·약관과 대조가 필요합니다.<br><span id="ver"></span></footer>
+</div>
+
+<script>
+const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/";
+const $ = id => document.getElementById(id);
+const show = (id, on = true) => $(id).classList.toggle("hide", !on);
+let py = null, busy = false;
+const urls = [];
+
+function store(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
+function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+
+async function decryptEngine(password) {
+  const res = await fetch("engine.bin", { cache: "no-cache" });
+  if (!res.ok) throw new Error("엔진 파일을 받지 못했습니다 (" + res.status + ")");
+  const buf = new Uint8Array(await res.arrayBuffer());
+  if (String.fromCharCode(...buf.slice(0, 4)) !== "PEW1") throw new Error("엔진 파일 형식이 다릅니다");
+  const salt = buf.slice(4, 20), iv = buf.slice(20, 32), body = buf.slice(32);
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 310000, hash: "SHA-256" },
+    base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  try { return await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, body); }
+  catch (e) { const err = new Error("비밀번호가 맞지 않습니다"); err.badPassword = true; throw err; }
+}
+
+function loadScript(src) {
+  return new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok;
+    s.onerror = () => no(new Error("실행 환경을 내려받지 못했습니다. 인터넷 연결을 확인해 주세요.")); document.head.appendChild(s); });
+}
+
+async function start(password, remember) {
+  $("unlockBtn").disabled = true; $("lockErr").textContent = "";
+  try {
+    const zip = await decryptEngine(password);
+    store("pe_pw", remember ? password : null);
+    show("lock", false); show("loading");
+    $("loadMsg").textContent = "실행 환경 내려받는 중… (1/3)";
+    const timeout = (p, sec, msg) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(msg)), sec * 1000))]);
+    await timeout(loadScript(PYODIDE + "pyodide.js"), 60, "실행 환경을 내려받지 못했습니다 (시간 초과). 인터넷 연결을 확인해 주세요.");
+    py = await timeout(loadPyodide({ indexURL: PYODIDE }), 120, "실행 환경 준비가 너무 오래 걸립니다. 이 화면에서는 실행이 막혀 있을 수 있습니다. 크롬이나 엣지 같은 일반 브라우저로 열어 주세요.");
+    $("loadMsg").textContent = "구성 요소 불러오는 중… (2/3)";
+    await timeout(py.loadPackage(["pillow", "cryptography", "charset-normalizer"]), 120, "구성 요소를 내려받지 못했습니다. 인터넷 연결을 확인해 주세요.");
+    $("loadMsg").textContent = "변환 엔진 준비 중… (3/3)";
+    py.unpackArchive(zip, "zip", { extractDir: "/engine" });
+    py.runPython(`import sys\nif "/engine" not in sys.path: sys.path.insert(0, "/engine")\nimport web_entry, parsers`);
+    $("supported").textContent = py.runPython(`" · ".join(parsers.SUPPORTED)`);
+    $("ver").textContent = "엔진 v" + py.runPython(`import pipeline; pipeline.VERSION`);
+    show("loading", false); show("app");
+  } catch (e) {
+    show("loading", false); show("lock");
+    $("lockErr").textContent = e.message || String(e);
+    if (e.badPassword) store("pe_pw", null);
+  } finally { $("unlockBtn").disabled = false; }
+}
+
+function blobOf(path, type) { return new Blob([py.FS.readFile(path)], { type }); }
+function fileName(p) { return p.split("/").pop(); }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+function dlButton(label, blob, name, cls = "ghost") {
+  const a = document.createElement("a");
+  const u = URL.createObjectURL(blob); urls.push(u);
+  a.href = u; a.download = name; a.className = "btn " + cls; a.textContent = label;
+  return a;
+}
+
+async function convert(file) {
+  if (busy || !file) return;
+  busy = true; show("working"); $("workMsg").textContent = file.name + " 변환 중…";
+  urls.splice(0).forEach(u => URL.revokeObjectURL(u));
+  $("results").innerHTML = "";
+  await new Promise(r => setTimeout(r, 30));      // 진행 표시가 먼저 그려지게
+  try {
+    const data = new Uint8Array(await file.arrayBuffer());
+    py.globals.set("_name", file.name); py.globals.set("_data", data);
+    const r = py.runPython(`import json\njson.dumps(web_entry.convert(_name, _data.to_py()), ensure_ascii=False)`);
+    py.runPython(`del _data`);
+    render(JSON.parse(r));
+  } catch (e) {
+    $("results").innerHTML = `<div class="card"><div class="stop"><b>변환 중 오류가 났습니다.</b><br>${esc(e.message || e).slice(0, 600)}</div>
+      <p class="muted">지원하지 않는 양식이거나 손상된 PDF일 수 있습니다. 화면을 캡처해서 관리자에게 보내 주세요.</p></div>`;
+  } finally {
+    busy = false; show("working", false); $("file").value = "";
+  }
+}
+
+function render(r) {
+  const card = document.createElement("div"); card.className = "card result";
+  const head = document.createElement("div");
+  head.innerHTML = `<h3>${esc(r.base)}</h3><span class="badge ${r.ok ? "b-ok" : "b-stop"}">${r.ok ? "변환 완료" : "변환 중단"}</span>
+    ${r.company ? `<span class="muted" style="margin-left:6px">${esc(r.company)}</span>` : ""}`;
+  card.appendChild(head);
+  if (!r.ok) {
+    const box = document.createElement("div"); box.className = "stop";
+    box.innerHTML = "<b>원본과 맞지 않는 부분이 있어 고객용 자료를 만들지 않았습니다.</b><ul style='margin:6px 0 0;padding-left:18px'>" +
+      r.blocked.map(m => `<li>${esc(m)}</li>`).join("") + "</ul>";
+    card.appendChild(box);
+  } else {
+    const pngs = r.pngs.map(p => ({ name: fileName(p), blob: blobOf(p, "image/png") }));
+    const xlsx = r.xlsx ? { name: fileName(r.xlsx), blob: blobOf(r.xlsx, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") } : null;
+    const btns = document.createElement("div"); btns.className = "grid";
+    const files = pngs.map(p => new File([p.blob], p.name, { type: "image/png" }));
+    if (navigator.canShare && navigator.canShare({ files })) {
+      const share = document.createElement("button"); share.className = "btn primary"; share.style.gridColumn = "1 / -1";
+      share.textContent = "카톡 등으로 바로 보내기";
+      share.onclick = () => navigator.share({ files }).catch(() => {});
+      btns.appendChild(share);
+    }
+    pngs.forEach((p, i) => btns.appendChild(dlButton(pngs.length > 1 ? `이미지 ${i + 1} 저장` : "이미지 저장", p.blob, p.name)));
+    if (xlsx) btns.appendChild(dlButton("엑셀 저장", xlsx.blob, xlsx.name));
+    card.appendChild(btns);
+    const pages = document.createElement("div"); pages.className = "pages";
+    pngs.forEach(p => { const img = new Image(); const u = URL.createObjectURL(p.blob); urls.push(u); img.src = u; img.alt = p.name; pages.appendChild(img); });
+    card.appendChild(pages);
+    const tip = document.createElement("p"); tip.className = "muted"; tip.style.marginBottom = "0";
+    tip.textContent = "휴대폰에서는 이미지를 길게 눌러 사진에 저장할 수도 있습니다.";
+    card.appendChild(tip);
+  }
+  const order = { "차단": 0, "확인필요": 1, "정보": 2, "통과": 3 };
+  const det = document.createElement("details");
+  const cnt = r.checks.filter(c => c[0] === "확인필요").length;
+  det.innerHTML = `<summary>검증 결과 보기${cnt ? ` (확인필요 ${cnt}건)` : ""}</summary><ul style="padding-left:18px">` +
+    r.checks.slice().sort((a, b) => (order[a[0]] ?? 9) - (order[b[0]] ?? 9))
+      .map(([lv, m]) => `<li><span class="lv-${esc(lv)}">[${esc(lv)}]</span> ${esc(m)}</li>`).join("") + "</ul>";
+  card.appendChild(det);
+  if (r.report) card.appendChild(dlButton("검증보고서 저장", new Blob([r.report], { type: "text/plain" }), r.base + "_검증보고서.txt"));
+  card.lastChild.style.marginTop = "10px";
+  $("results").appendChild(card);
+  try { py.runPython(`web_entry.clear()`); } catch (e) {}
+}
+
+$("lockForm").onsubmit = e => { e.preventDefault(); const pw = $("pw").value; if (pw) start(pw, $("remember").checked); };
+$("pickBtn").onclick = () => $("file").click();
+$("file").onchange = e => convert(e.target.files[0]);
+document.addEventListener("dragover", e => e.preventDefault());
+document.addEventListener("drop", e => { e.preventDefault(); if (py) convert([...e.dataTransfer.files].find(f => /\.pdf$/i.test(f.name))); });
+const saved = load("pe_pw");
+if (saved) { $("pw").value = saved; $("remember").checked = true; start(saved, true); }
+</script>
+</body>
+</html>
